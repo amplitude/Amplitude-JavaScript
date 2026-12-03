@@ -9,38 +9,36 @@ from botocore.exceptions import ClientError
 unzipped_args = {
     'ContentType': 'application/javascript',
     'CacheControl': 'max-age=31536000',
-    'ACL': 'public-read',
 }
 zipped_args = {
     'ContentType': 'application/javascript',
     'CacheControl': 'max-age=31536000',
     'ContentEncoding': 'gzip',
-    'ACL': 'public-read',
 }
 
-def check_exists(key):
+def upload(client, bucket, file, args):
+    key = f'libs/{file}'
     try:
-        key.load()
-    except ClientError as e:
-        if e.response['Error']['Code'] == '404':
-            return False
-    else:
-        return True
-
-def upload(bucket, file, args):
-    bucket.upload_file(
-        os.path.join('dist', file),
-        os.path.join('libs', file),
-        ExtraArgs=args,
-    )
+        with open(os.path.join('dist', file), 'rb') as body:
+            client.put_object(
+                Bucket=bucket,
+                Key=key,
+                Body=body,
+                IfNoneMatch='*',
+                **args,
+            )
+    except ClientError as error:
+        if error.response.get('ResponseMetadata', {}).get('HTTPStatusCode') == 412:
+            sys.exit(f'ERROR: {key} already exists. Release a new version instead.')
+        raise
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--version', '-v', required=True,
                         help='Version to deploy')
     args = parser.parse_args()
-    s3 = Session().resource('s3')
-    bucket = s3.Bucket(os.environ.get('S3_BUCKET_NAME'))
+    bucket = os.environ['S3_BUCKET_NAME']
+    client = Session().client('s3')
 
     files = [
         f'amplitude-{args.version}.js',
@@ -49,20 +47,16 @@ def main():
         f'amplitude-{args.version}-min.umd.js'
     ]
     for file in files:
-        if check_exists(s3.Object(os.environ.get('S3_BUCKET_NAME'), os.path.join('libs', file))):
-            sys.exit(f'ERROR: {file} already exists and shouldn\'t be republished. Consider releasing a new version')
         print(f'Uploading {file}')
-        upload(bucket, file, unzipped_args)
+        upload(client, bucket, file, unzipped_args)
 
     gz_files = [
         f'amplitude-{args.version}-min.gz.js',
         f'amplitude-{args.version}-min.umd.gz.js'
     ]
     for file in gz_files:
-        if check_exists(s3.Object(os.environ.get('S3_BUCKET_NAME'), file)):
-            sys.exit(f'{file} already exists!')
         print(f'Uploading {file}')
-        upload(bucket, file, zipped_args)
+        upload(client, bucket, file, zipped_args)
 
     print(f'Success: S3 upload completed. Example: https://cdn.amplitude.com/libs/amplitude-{args.version}.js')
     return 0

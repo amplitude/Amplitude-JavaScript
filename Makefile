@@ -34,6 +34,7 @@ clean:
 #
 
 test: build
+	@python3 -B -m unittest scripts/test_deploy_s3.py
 	@$(KARMA) start karma.conf.js
 	@$(KARMA) start karma-web-worker.conf.js
 
