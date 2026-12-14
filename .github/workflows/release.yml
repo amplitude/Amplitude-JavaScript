@@ -97,17 +97,29 @@ jobs:
       - name: Run tests
         run: make test
 
+      - name: Set up Node.js for release tooling
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26.13.1'
+
+      - name: Install release tooling
+        run: yarn --cwd scripts/semantic-release install --frozen-lockfile
+
+      - name: Check package contents
+        if: ${{ github.event.inputs.releaseType == 'dry-run' }}
+        run: node scripts/semantic-release/pnpm.mjs publish --dry-run --no-git-checks
+
       # npm auth via OIDC (Trusted Publishing); no NPM_TOKEN needed when package has Trusted Publisher on npmjs.com
       - name: Release --dry-run # Uses release.config.js
         if: ${{ github.event.inputs.releaseType == 'dry-run' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
-        run: npx semantic-release --dry-run
+        run: node scripts/semantic-release/run.mjs --dry-run
 
       - name: Release # Uses release.config.js
         if: ${{ github.event.inputs.releaseType == 'release' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
-        run: npx semantic-release
+        run: node scripts/semantic-release/run.mjs

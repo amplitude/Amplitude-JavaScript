@@ -1,37 +1,60 @@
+const { randomUUID } = require('node:crypto');
+
+// Karma's launcher still uses the Sauce Connect 4 option name. Keep its
+// shared tunnel and cleanup logic while passing the v5 name to both clients.
+function createSauceConnect(emitter, logger) {
+  const [, SauceConnect] = require('karma-sauce-launcher').SauceConnect;
+  const service = new SauceConnect(emitter, logger);
+  return {
+    establishTunnel(options, { tunnelIdentifier, ...connectOptions }) {
+      const sauceOptions = options.capabilities['sauce:options'];
+      sauceOptions.tunnelName = tunnelIdentifier;
+      delete sauceOptions.tunnelIdentifier;
+      return service.establishTunnel(options, { ...connectOptions, tunnelName: tunnelIdentifier });
+    },
+  };
+}
+
 module.exports = function(config) {
   const customLaunchers = {
     sauce_ie_8: {
       base: 'SauceLabs',
       browserName: 'internet explorer',
-      platform: 'Windows 7',
-      version: '8'
+      platformName: 'Windows 7',
+      browserVersion: '8'
     },
     sauce_ie9: {
       base: 'SauceLabs',
       browserName: 'internet explorer',
-      platform: 'Windows 7',
-      version: '9.0'
+      platformName: 'Windows 7',
+      browserVersion: '9.0'
     },
     sauce_edge: {
       base: 'SauceLabs',
       browserName: 'MicrosoftEdge',
-      platform: 'Windows 10',
+      browserVersion: 'latest',
+      platformName: 'Windows 10',
     },
     sauce_chrome_windows: {
       base: 'SauceLabs',
       browserName: 'chrome',
-      platform: 'Windows 10',
+      browserVersion: 'latest',
+      platformName: 'Windows 10',
     },
     sauce_safari_sierra: {
       base: 'SauceLabs',
       browserName: 'safari',
-      platform: 'macOS 10.12',
+      browserVersion: 'latest',
+      platformName: 'macOS 10.12',
     },
   };
 
   config.set({
+    plugins: ['karma-*', { SauceConnect: ['factory', createSauceConnect] }],
     sauceLabs: {
       testName: 'Amplitude JavaScript SDK',
+      region: process.env.SAUCE_REGION || 'us',
+      tunnelIdentifier: `amplitude-js-${randomUUID()}`,
     },
     preprocessors: {
       '**/*.js': ['sourcemap']

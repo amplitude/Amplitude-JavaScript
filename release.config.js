@@ -13,11 +13,11 @@ module.exports = {
     ["@semantic-release/changelog", {
       "changelogFile": "CHANGELOG.md"
     }],
-    "@semantic-release/npm",
+    "./scripts/semantic-release/publish.mjs",
     ["@semantic-release/exec", {
       "prepareCmd": "make release && node scripts/create-snippet-instructions.js",
       "publishCmd": "python scripts/deploy_s3.py --version ${nextRelease.version}",
-      "failCmd": "npm unpublish amplitude-js@${nextRelease.version}"
+      "failCmd": "node scripts/semantic-release/pnpm.mjs unpublish amplitude-js@${nextRelease.version}"
     }],
     ["@semantic-release/github", {
       "assets": "amplitude*.js"
