@@ -1,0 +1,10 @@
+{
+  "name": "amplitude-js-glob-compat",
+  "version": "14.0.8-compat.1",
+  "description": "Legacy glob API adapter versioned with the upstream glob release",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": {
+    "glob": "14.0.8"
+  }
+}
