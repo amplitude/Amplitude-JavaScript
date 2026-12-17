@@ -2403,6 +2403,28 @@ describe('AmplitudeClient', function () {
       assert.isTrue(errCallback.calledOnce);
     });
 
+    it('should not resend an acknowledged event when its callback logs another event', function () {
+      amplitude.init(apiKey, null, { batchEvents: false });
+      const callback = sinon.spy(function () {
+        amplitude.logEvent('Second event');
+      });
+      amplitude.logEvent('First event', null, callback);
+
+      assert.lengthOf(server.requests, 1);
+      server.requests[0].respond(200, {}, 'success');
+
+      assert.lengthOf(server.requests, 2);
+      const events = JSON.parse(queryString.parse(server.requests[1].requestBody).e);
+      assert.deepEqual(
+        events.map((event) => event.event_type),
+        ['Second event'],
+      );
+      server.requests[1].respond(200, {}, 'success');
+      assert.isTrue(callback.calledOnce);
+      assert.isTrue(callback.calledWithExactly(200, 'success'));
+      assert.lengthOf(amplitude._unsentEvents, 0);
+    });
+
     it('should run the callback when the server finally returns a 200 after a 500', function () {
       const callback = sinon.spy();
       const errCallback = sinon.spy();
