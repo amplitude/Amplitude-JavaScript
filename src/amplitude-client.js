@@ -1822,8 +1822,12 @@ AmplitudeClient.prototype._logErrorsOnEvents = function _logErrorsOnEvents(
  * @private
  */
 AmplitudeClient.prototype.removeEvents = function removeEvents(maxEventId, maxIdentifyId, status, response) {
-  _removeEvents(this, '_unsentEvents', maxEventId, status, response);
-  _removeEvents(this, '_unsentIdentifys', maxIdentifyId, status, response);
+  const removedEventsWithCallbacks = [];
+  _removeEvents(this, '_unsentEvents', maxEventId, removedEventsWithCallbacks);
+  _removeEvents(this, '_unsentIdentifys', maxIdentifyId, removedEventsWithCallbacks);
+
+  // A callback can start another upload, so update both queues before invoking it.
+  removedEventsWithCallbacks.forEach((unsentEvent) => unsentEvent.callback(status, response));
 };
 
 /**
@@ -1831,7 +1835,7 @@ AmplitudeClient.prototype.removeEvents = function removeEvents(maxEventId, maxId
  * Does a true filter in case events get out of order or old events are removed.
  * @private
  */
-var _removeEvents = function _removeEvents(scope, eventQueue, maxId, status, response) {
+var _removeEvents = function _removeEvents(scope, eventQueue, maxId, removedEventsWithCallbacks) {
   if (maxId < 0) {
     return;
   }
@@ -1842,10 +1846,8 @@ var _removeEvents = function _removeEvents(scope, eventQueue, maxId, status, res
 
     if (unsentEvent.event.event_id > maxId) {
       filteredEvents.push(unsentEvent);
-    } else {
-      if (unsentEvent.callback) {
-        unsentEvent.callback(status, response);
-      }
+    } else if (unsentEvent.callback) {
+      removedEventsWithCallbacks.push(unsentEvent);
     }
   }
   scope[eventQueue] = filteredEvents;
